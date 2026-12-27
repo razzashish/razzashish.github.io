@@ -170,7 +170,10 @@ header{position:relative}#menu{position:absolute;top:14px;left:10px;text-align:l
  <h3>🔐 लॉगिन / Basavo ID</h3>
  <div id="loggedOutBox">
   <input id="email" type="email" placeholder="अपना ईमेल लिखें">
-  <button id="sendButton" onclick="sendOTP()">ईमेल पर OTP भेजें</button>
+  <input id="password" type="password" autocomplete="current-password" placeholder="पासवर्ड">
+  <button onclick="passwordLogin()">पासवर्ड से लॉगिन</button>
+  <p class="small">पहली बार आए हैं या पासवर्ड भूल गए? ईमेल लिखकर OTP मँगाएँ।</p>
+  <button id="sendButton" class="grey" onclick="sendOTP()">ईमेल पर OTP भेजें</button>
   <input id="otp" inputmode="numeric" maxlength="8" placeholder="ईमेल पर आया OTP" style="margin-top:12px">
   <button onclick="verifyOTP()">OTP सत्यापित करें</button>
  </div>
@@ -178,6 +181,12 @@ header{position:relative}#menu{position:absolute;top:14px;left:10px;text-align:l
   <p class="small" id="loggedInEmail"></p>
   <button onclick="openForm()">+ अपनी प्रॉपर्टी जोड़ें</button>
   <div id="myCard"></div>
+  <button class="grey" onclick="$('passBox').classList.toggle('hidden')">🔑 पासवर्ड बनाएँ / बदलें</button>
+  <div id="passBox" class="hidden">
+   <input id="newPass" type="password" autocomplete="new-password" placeholder="नया पासवर्ड (कम से कम 8 अक्षर)">
+   <input id="newPass2" type="password" autocomplete="new-password" placeholder="नया पासवर्ड दोबारा">
+   <button onclick="savePassword()">पासवर्ड सेव करें</button>
+  </div>
   <form id="profileForm" class="hidden">
    <h3 style="margin-top:16px">👤 मेरी Basavo ID</h3>
    <input id="pUser" required minlength="3" maxlength="20" autocapitalize="none" placeholder="user ID, जैसे razz_ashish">
@@ -897,6 +906,24 @@ document.querySelector("#menu a[data-find]").onclick = e => {
  add(d, "button", "खोजें").onclick = go;
  d.showModal();
 };
+</script>
+<script>
+async function passwordLogin() {
+ if (!val("email") || !$("password").value) return $("authMessage").textContent = "ईमेल और पासवर्ड लिखें।";
+ const {error} = await db.auth.signInWithPassword({email: val("email"), password: $("password").value});
+ if (error) $("authMessage").textContent = "ईमेल या पासवर्ड गलत है। भूल गए हों तो OTP से लॉगिन करके नया बनाएँ।";
+ else $("password").value = "";
+}
+async function savePassword() {
+ const a = $("newPass").value, b = $("newPass2").value;
+ if (a.length < 8) return alert("पासवर्ड कम से कम 8 अक्षर का रखें।");
+ if (a !== b) return alert("दोनों पासवर्ड एक जैसे नहीं हैं।");
+ const {error} = await db.auth.updateUser({password: a});
+ if (error) return alert("पासवर्ड सेव नहीं हुआ: " + error.message);
+ $("newPass").value = $("newPass2").value = "";
+ $("passBox").classList.add("hidden");
+ alert("पासवर्ड सेव हो गया। अगली बार ईमेल और पासवर्ड से लॉगिन करें।");
+}
 </script>
 </body>
 </html>
