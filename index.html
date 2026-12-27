@@ -165,7 +165,7 @@ header{position:relative}#menu{position:absolute;top:14px;right:10px;text-align:
 </section>
 
 <section id="authSection">
- <h3>🔐 लॉगिन (ग्राहक / मकान मालिक)</h3>
+ <h3>🔐 लॉगिन / Basavo ID</h3>
  <div id="loggedOutBox">
   <input id="email" type="email" placeholder="अपना ईमेल लिखें">
   <button id="sendButton" onclick="sendOTP()">ईमेल पर OTP भेजें</button>
@@ -176,15 +176,15 @@ header{position:relative}#menu{position:absolute;top:14px;right:10px;text-align:
   <p class="small" id="loggedInEmail"></p>
   <button onclick="openForm()">+ अपनी प्रॉपर्टी जोड़ें</button>
   <form id="profileForm" class="hidden">
-   <h3 style="margin-top:16px">👤 मेरी मालिक प्रोफाइल</h3>
+   <h3 style="margin-top:16px">👤 मेरी Basavo ID</h3>
    <input id="pName" required placeholder="आपका नाम">
    <input id="pPhone" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="मोबाइल नंबर">
    <input id="pWa" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="WhatsApp नंबर">
    <input id="pEmail" type="email" required placeholder="ईमेल">
    <label class="small">आपकी अपनी असली फोटो</label>
    <input id="pPhoto" type="file" accept="image/*">
-   <label class="small"><input id="pOk" type="checkbox" required style="width:auto"> मेरी फोटो, नाम, नंबर और ईमेल सबको दिखाने की अनुमति देता/देती हूँ।</label>
-   <button id="pSave">प्रोफाइल सेव करें</button>
+   <label class="small"><input id="pOk" type="checkbox" required style="width:auto"> प्रॉपर्टी जोड़ने पर मेरी फोटो, नाम, नंबर और ईमेल सबको दिखाने की अनुमति देता/देती हूँ।</label>
+   <button id="pSave">Basavo ID सेव करें</button>
   </form>
   <button class="grey" onclick="db.auth.signOut()">लॉगआउट करें</button>
  </div>
@@ -461,8 +461,11 @@ function searchProperties() {
    if (requests.length) add(card, "p", "⏳ अनुरोध भेजा गया। मालिक की पुष्टि बाकी है।", "small");
    else add(card, "button", "📝 बुकिंग अनुरोध भेजें", "grey").onclick = async () => {
     if (!user) return showTab("login");
+    if (!myProfile) { alert("बुक करने से पहले अपनी Basavo ID बनाएँ।"); showTab("login"); return $("profileForm").scrollIntoView(); }
     bookingId = String(p.id);
     $("bookForm").reset();
+    $("bName").value = myProfile.name;
+    $("bPhone").value = myProfile.phone;
     $("bEmail").value = user.email;
     $("bookDialog").showModal();
    };
@@ -701,7 +704,7 @@ function showDetails(p) {
   const a = add(d, "a", "🧭 रास्ता देखें", "btn grey");
   a.href = "https://www.google.com/maps/dir/?api=1&destination=" + la + "," + lo; a.target = "_blank";
  }
- if (p.user_id) add(d, "button", "👤 मालिक की प्रोफाइल देखें").onclick = () => showOwner(p.user_id);
+ if (p.user_id) add(d, "button", "👤 Basavo ID देखें").onclick = () => showOwner(p.user_id);
  d.showModal();
  d.scrollTop = 0;
 }
@@ -737,7 +740,11 @@ async function loadMyProfile() {
   $("pWa").value = p ? p.whatsapp : "";
   $("pEmail").value = p ? p.email : user.email;
   $("profileForm").classList.remove("hidden");
- } catch (e) { console.error(e); }
+ } catch (e) {
+  $("pEmail").value = user.email;
+  $("profileForm").classList.remove("hidden");
+  $("authMessage").textContent = "प्रोफाइल लोड नहीं हुई: " + e.message;
+ }
 }
 db.auth.onAuthStateChange(() => setTimeout(loadMyProfile, 0));
 $("profileForm").onsubmit = async e => {
@@ -759,7 +766,7 @@ $("profileForm").onsubmit = async e => {
   if (error) throw error;
   myProfile = row;
   $("pPhoto").value = "";
-  alert("प्रोफाइल सेव हो गई।");
+  alert("Basavo ID बन गई।");
  } catch (err) {
   alert("प्रोफाइल सेव नहीं हुई: " + err.message);
  } finally {
@@ -768,13 +775,13 @@ $("profileForm").onsubmit = async e => {
 };
 const saveProperty = $("propertyForm").onsubmit;
 $("propertyForm").onsubmit = e => {
- if (user && !myProfile) { e.preventDefault(); alert("पहले अपनी मालिक प्रोफाइल बनाएँ।"); return $("profileForm").scrollIntoView(); }
+ if (user && !myProfile) { e.preventDefault(); alert("पहले अपनी Basavo ID बनाएँ।"); return $("profileForm").scrollIntoView(); }
  return saveProperty(e);
 };
 async function showOwner(id) {
  let o;
  try { o = await getProfile(id); } catch (e) { return alert("प्रोफाइल लोड नहीं हुई।"); }
- if (!o) return alert("इस मालिक ने अभी प्रोफाइल नहीं बनाई है।");
+ if (!o) return alert("इन्होंने अभी Basavo ID नहीं बनाई है।");
  const d = $("detail");
  d.innerHTML = "";
  add(d, "button", "✖ बंद करें", "grey").onclick = () => d.close();
