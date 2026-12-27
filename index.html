@@ -108,6 +108,7 @@ nav button,nav i{color:#c5d2f3}
 @media(min-width:700px){main{max-width:1000px}.offers div{grid-template-columns:1fr 1fr}.offers img{aspect-ratio:16/10;object-fit:cover;object-position:left top}.search{display:flex;gap:8px;align-items:center;max-width:760px;margin:auto}.search select,.search input{margin:0}.search button{margin:0;width:auto;padding:13px 30px}.hero .post,nav{max-width:520px;margin-left:auto;margin-right:auto}}
 #detail{max-width:700px;max-height:92vh;overflow:auto}#detail img{width:100%;border-radius:10px}#detail iframe{width:100%;height:230px;border:0;border-radius:10px}#detail p{margin:8px 0;line-height:1.5}
 header{position:relative}#menu{position:absolute;top:14px;right:10px;text-align:left;z-index:1100}#menu summary{list-style:none;cursor:pointer;font-size:28px;padding:0 12px;line-height:1.4}#menu summary::-webkit-details-marker{display:none}#menu div{position:absolute;right:0;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0004;padding:6px 0;width:230px}#menu a{display:block;color:#0b2f7a;text-decoration:none;padding:11px 16px;font-size:15px}#menu hr{border:0;border-top:1px solid #dde4f5;margin:4px 0}
+#detail img.face{width:120px;height:120px;border-radius:50%;object-fit:cover;display:block;margin:10px auto}
 </style>
 </head>
 <body>
@@ -174,6 +175,17 @@ header{position:relative}#menu{position:absolute;top:14px;right:10px;text-align:
  <div id="loggedInBox" class="hidden">
   <p class="small" id="loggedInEmail"></p>
   <button onclick="openForm()">+ अपनी प्रॉपर्टी जोड़ें</button>
+  <form id="profileForm" class="hidden">
+   <h3 style="margin-top:16px">👤 मेरी मालिक प्रोफाइल</h3>
+   <input id="pName" required placeholder="आपका नाम">
+   <input id="pPhone" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="मोबाइल नंबर">
+   <input id="pWa" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="WhatsApp नंबर">
+   <input id="pEmail" type="email" required placeholder="ईमेल">
+   <label class="small">आपकी अपनी असली फोटो</label>
+   <input id="pPhoto" type="file" accept="image/*">
+   <label class="small"><input id="pOk" type="checkbox" required style="width:auto"> मेरी फोटो, नाम, नंबर और ईमेल सबको दिखाने की अनुमति देता/देती हूँ।</label>
+   <button id="pSave">प्रोफाइल सेव करें</button>
+  </form>
   <button class="grey" onclick="db.auth.signOut()">लॉगआउट करें</button>
  </div>
  <p class="small" id="authMessage"></p>
@@ -689,6 +701,7 @@ function showDetails(p) {
   const a = add(d, "a", "🧭 रास्ता देखें", "btn grey");
   a.href = "https://www.google.com/maps/dir/?api=1&destination=" + la + "," + lo; a.target = "_blank";
  }
+ if (p.user_id) add(d, "button", "👤 मालिक की प्रोफाइल देखें").onclick = () => showOwner(p.user_id);
  d.showModal();
  d.scrollTop = 0;
 }
@@ -701,6 +714,89 @@ document.querySelectorAll("#menu a").forEach(a => a.onclick = e => {
  document.querySelector('nav button[data-go="' + a.dataset.m + '"]').click();
 });
 document.addEventListener("click", e => { if (!$("menu").contains(e.target)) $("menu").open = false; });
+</script>
+<script>
+let myProfile = null;
+async function getProfile(id) {
+ const {data, error} = await db.from("profiles").select("*").eq("user_id", id).maybeSingle();
+ if (error) throw error;
+ return data;
+}
+async function loadMyProfile() {
+ $("profileForm").classList.add("hidden");
+ myProfile = null;
+ $("profileForm").reset();
+ if (!user) return;
+ const uid = user.id;
+ try {
+  const p = await getProfile(uid);
+  if (!user || user.id !== uid) return;
+  myProfile = p;
+  $("pName").value = p ? p.name : "";
+  $("pPhone").value = p ? p.phone : "";
+  $("pWa").value = p ? p.whatsapp : "";
+  $("pEmail").value = p ? p.email : user.email;
+  $("profileForm").classList.remove("hidden");
+ } catch (e) { console.error(e); }
+}
+db.auth.onAuthStateChange(() => setTimeout(loadMyProfile, 0));
+$("profileForm").onsubmit = async e => {
+ e.preventDefault();
+ const file = $("pPhoto").files[0];
+ if (!file && !myProfile) return alert("अपनी फोटो चुनें।");
+ if (file && file.size > 5 * 1024 * 1024) return alert("फोटो 5 MB से छोटी रखें।");
+ $("pSave").disabled = true;
+ try {
+  let url = myProfile && myProfile.photo_url;
+  if (file) {
+   const path = user.id + "/profile-" + Date.now() + "." + file.name.split(".").pop().toLowerCase();
+   const up = await db.storage.from(BUCKET).upload(path, file);
+   if (up.error) throw up.error;
+   url = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+  const row = {user_id: user.id, name: val("pName"), phone: val("pPhone"), whatsapp: val("pWa"), email: val("pEmail"), photo_url: url};
+  const {error} = await db.from("profiles").upsert(row);
+  if (error) throw error;
+  myProfile = row;
+  $("pPhoto").value = "";
+  alert("प्रोफाइल सेव हो गई।");
+ } catch (err) {
+  alert("प्रोफाइल सेव नहीं हुई: " + err.message);
+ } finally {
+  $("pSave").disabled = false;
+ }
+};
+const saveProperty = $("propertyForm").onsubmit;
+$("propertyForm").onsubmit = e => {
+ if (user && !myProfile) { e.preventDefault(); alert("पहले अपनी मालिक प्रोफाइल बनाएँ।"); return $("profileForm").scrollIntoView(); }
+ return saveProperty(e);
+};
+async function showOwner(id) {
+ let o;
+ try { o = await getProfile(id); } catch (e) { return alert("प्रोफाइल लोड नहीं हुई।"); }
+ if (!o) return alert("इस मालिक ने अभी प्रोफाइल नहीं बनाई है।");
+ const d = $("detail");
+ d.innerHTML = "";
+ add(d, "button", "✖ बंद करें", "grey").onclick = () => d.close();
+ const img = add(d, "img", "", "face"); img.src = o.photo_url; img.alt = o.name;
+ add(d, "h3", o.name);
+ add(d, "p", "📱 मोबाइल: " + o.phone);
+ add(d, "p", "💬 WhatsApp: " + o.whatsapp);
+ add(d, "p", "✉️ ईमेल: " + o.email);
+ add(d, "a", "📞 कॉल करें", "btn").href = "tel:" + o.phone;
+ add(d, "a", "💬 WhatsApp करें", "btn").href = "https://wa.me/91" + o.whatsapp;
+ add(d, "a", "✉️ ईमेल भेजें", "btn").href = "mailto:" + o.email;
+ const list = properties.filter(p => p.user_id === id);
+ add(d, "h3", "🏠 इनकी प्रॉपर्टी (" + list.length + ")").style.marginTop = "16px";
+ list.forEach(p => {
+  const c = add(d, "div", "", "listing");
+  if (p.photo_url) add(c, "img").src = p.photo_url;
+  add(c, "h4", p.property_type + " - ₹" + p.rent);
+  add(c, "p", p.address, "small");
+  add(c, "button", "🔍 पूरी जानकारी").onclick = () => { d.close(); showDetails(p); };
+ });
+ d.scrollTop = 0;
+}
 </script>
 </body>
 </html>
