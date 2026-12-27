@@ -118,7 +118,7 @@ header #hSearch,header #hBell{position:absolute;top:14px;width:auto;margin:0;pad
 </head>
 <body>
 <header><button id="hSearch" aria-label="ID खोजें">🔎</button><button id="hBell" aria-label="सूचनाएँ">🔔<span id="bellCount" class="hidden"></span></button><details id="menu"><summary aria-label="मेन्यू">☰</summary><div>
- <a href="#" data-find="1">🔎 Basavo ID खोजें</a><a href="#" id="inboxLink">💬 संदेश</a>
+ <a href="#" data-find="1">🔎 Basavo ID खोजें</a>
  <a href="#" data-m="prop">🏠 प्रॉपर्टी</a><a href="#" data-m="saved">❤️ पसंद</a><a href="#" data-m="book">📒 मेरी बुकिंग</a><a href="#" data-m="login">👤 लॉगिन</a>
  <hr><a href="about.html">ℹ️ About Basavo</a><a href="privacy.html">🔒 Privacy Policy</a><a href="terms.html">📄 Terms &amp; Conditions</a>
 </div></details><img src="icon-192.png" alt="" width="36" height="36" style="vertical-align:middle;border:2px solid #f6b83c;border-radius:9px"> Basavo<div>आपका अपना घर।</div></header>
@@ -173,24 +173,8 @@ header #hSearch,header #hBell{position:absolute;top:14px;width:auto;margin:0;pad
 <section id="authSection">
  <h3>🔐 लॉगिन / Basavo ID</h3>
  <div id="loggedOutBox">
-  <form id="regForm">
-   <h3>नई Basavo ID बनाएँ</h3>
-   <input id="rEmail" type="email" required placeholder="ईमेल">
-   <input id="rUser" required autocapitalize="none" maxlength="20" placeholder="user ID, जैसे razz_ashish">
-   <input id="rName" required placeholder="नाम">
-   <input id="rPhone" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="मोबाइल नंबर">
-   <input id="rWa" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="WhatsApp नंबर">
-   <label class="small">प्रोफाइल फोटो</label>
-   <input id="rPhoto" type="file" accept="image/*" required>
-   <p class="small">प्रॉपर्टी जोड़ने पर आपकी फोटो, नाम, नंबर और ईमेल सबको दिखेंगे।</p>
-   <button id="rSend">OTP भेजें</button>
-   <div id="rOtpBox" class="hidden">
-    <input id="rOtp" inputmode="numeric" maxlength="8" placeholder="ईमेल पर आया OTP">
-    <button type="button" id="rVerify">OTP सत्यापित करें और ID बनाएँ</button>
-   </div>
-  </form>
-  <button type="button" class="grey" onclick="$('oldBox').classList.toggle('hidden')">पहले से ID है? लॉगिन करें</button>
-  <div id="oldBox" class="hidden">
+  
+  <div id="oldBox">
    <input id="email" type="email" placeholder="ईमेल">
    <input id="password" type="password" autocomplete="current-password" placeholder="पासवर्ड">
    <button onclick="passwordLogin()">पासवर्ड से लॉगिन</button>
@@ -270,7 +254,6 @@ header #hSearch,header #hBell{position:absolute;top:14px;width:auto;margin:0;pad
  </form>
 </dialog>
 <dialog id="detail"></dialog>
-<dialog id="chat"></dialog>
 <div id="signup" class="hidden"><div class="jbox">
  <button id="sClose" class="grey">✖ बंद करें</button><h2>Basavo ID बनाएँ</h2>
  <input id="sEmail" type="email" placeholder="ईमेल">
@@ -964,166 +947,20 @@ async function savePassword() {
 }
 </script>
 <script>
-const say = t => $("authMessage").textContent = t;
-const cleanUser = () => val("rUser").toLowerCase().replace(/^@/, "");
-$("regForm").onsubmit = async e => {
- e.preventDefault();
- const u = cleanUser();
- if (!/^[a-z0-9_.]{3,20}$/.test(u)) return alert("user ID में 3 से 20 अंग्रेज़ी अक्षर, अंक, _ या . रखें।");
- if ($("rPhoto").files[0].size > 5 * 1024 * 1024) return alert("फोटो 5 MB से छोटी रखें।");
- const taken = await db.rpc("find_profile", {q: u});
- if (taken.error) return alert("जाँच नहीं हुई: " + taken.error.message);
- $("rSend").disabled = true;
- const {error} = await db.auth.signInWithOtp({email: val("rEmail")});
- $("rSend").disabled = false;
- if (error) return alert("OTP नहीं भेजा गया: " + error.message);
- $("rOtpBox").classList.remove("hidden");
- alert("OTP ईमेल पर भेज दिया गया है। यह पेज बंद न करें।");
-};
-$("rVerify").onclick = async () => {
- if (!$("regForm").reportValidity()) return;
- const file = $("rPhoto").files[0];
- const d = {username: cleanUser(), name: val("rName"), phone: val("rPhone"), whatsapp: val("rWa"), email: val("rEmail")};
- $("rVerify").disabled = true;
- try {
-  const res = await db.auth.verifyOtp({email: d.email, token: val("rOtp"), type: "email"});
-  if (res.error) throw new Error("OTP गलत या पुराना है।");
-  const uid = res.data.user.id;
-  const old = await getProfile(uid);
-  if (old && old.username) return alert("इस ईमेल की ID पहले से है: @" + old.username);
-  const path = uid + "/profile-" + Date.now() + "." + file.name.split(".").pop().toLowerCase();
-  const up = await db.storage.from(BUCKET).upload(path, file);
-  if (up.error) throw up.error;
-  const {error} = await db.from("profiles").upsert({...d, user_id: uid, photo_url: db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl});
-  if (error) throw error;
-  $("regForm").reset();
-  $("rOtpBox").classList.add("hidden");
-  await loadMyProfile();
-  alert("आपकी Basavo ID बन गई!");
- } catch (err) {
-  alert(err.code === "23505" ? "यह user ID ले ली गई है। नीचे दूसरी चुनकर सेव करें।" : err.message);
- } finally {
-  $("rVerify").disabled = false;
- }
-};
+let profileReady = false, loadedFor = null, gate;
 const loginIcon = document.querySelector('nav button[data-go="login"]').innerHTML;
 const cardBase = renderMyCard;
-renderMyCard = () => {
- cardBase();
- const b = document.querySelector('nav button[data-go="login"]');
- b.innerHTML = loginIcon;
- if (!user || !myProfile || !myProfile.photo_url) return;
- b.lastChild.textContent = "प्रोफाइल";
- const i = b.querySelector("i");
- i.innerHTML = "";
- add(i, "img").src = myProfile.photo_url;
+renderMyCard = () => { cardBase(); gate(); };
+const profileBase = loadMyProfile;
+loadMyProfile = async () => {
+ const id = user ? user.id : null;
+ if (profileReady && id && loadedFor === id) return;
+ loadedFor = id;
+ profileReady = false;
+ await profileBase();
+ profileReady = true;
+ gate();
 };
-function needId() {
- if (user && myProfile && myProfile.username) return false;
- alert("पहले अपनी Basavo ID बनाएँ।");
- if ($("detail").open) $("detail").close();
- showTab("login");
- return true;
-}
-const viewBase = profileView;
-profileView = (box, o) => {
- viewBase(box, o);
- const count = add(box, "p", "", "small");
- const row = add(box, "div", "", "actions");
- const mine = user && user.id === o.user_id;
- let following = false, button = null;
- if (!mine) {
-  button = add(row, "button", "➕ Follow");
-  add(row, "button", "💬 Message").onclick = () => { if (!needId()) openChat(o); };
- }
- const refresh = async () => {
-  const [a, b] = await Promise.all([
-   db.from("follows").select("follower", {count: "exact"}).eq("following", o.user_id),
-   db.from("follows").select("following", {count: "exact", head: true}).eq("follower", o.user_id)]);
-  if (a.error) return count.textContent = "";
-  count.textContent = a.count + " followers · " + (b.count || 0) + " following";
-  following = !!user && a.data.some(x => x.follower === user.id);
-  if (button) button.textContent = following ? "✔️ Following" : "➕ Follow";
- };
- if (button) button.onclick = async () => {
-  if (needId()) return;
-  button.disabled = true;
-  const {error} = following
-   ? await db.from("follows").delete().eq("follower", user.id).eq("following", o.user_id)
-   : await db.from("follows").insert({following: o.user_id});
-  if (error) alert(error.message);
-  await refresh();
-  button.disabled = false;
- };
- refresh();
-};
-let chatTimer = null;
-$("chat").addEventListener("close", () => clearInterval(chatTimer));
-function openChat(o) {
- const d = $("chat"), me = user.id;
- clearInterval(chatTimer);
- d.innerHTML = "";
- add(d, "button", "✖ बंद करें", "grey").onclick = () => d.close();
- add(d, "h3", "💬 @" + o.username).style.marginTop = "10px";
- const box = add(d, "div", "", "msgs");
- const input = add(d, "input"); input.placeholder = "संदेश लिखें"; input.maxLength = 1000;
- const send = add(d, "button", "भेजें");
- let last = "";
- const load = async () => {
-  const {data, error} = await db.from("messages").select("*")
-   .or(`and(sender.eq.${me},receiver.eq.${o.user_id}),and(sender.eq.${o.user_id},receiver.eq.${me})`)
-   .order("id", {ascending: false}).limit(100);
-  if (error || String(data.map(m => m.id)) === last) return;
-  last = String(data.map(m => m.id));
-  box.innerHTML = "";
-  data.reverse().forEach(m => add(box, "p", m.body, m.sender === me ? "me" : ""));
-  box.scrollTop = box.scrollHeight;
- };
- send.onclick = async () => {
-  const body = input.value.trim();
-  if (!body) return;
-  send.disabled = true;
-  const {error} = await db.from("messages").insert({receiver: o.user_id, body});
-  send.disabled = false;
-  if (error) return alert("संदेश नहीं गया: " + error.message);
-  input.value = "";
-  load();
- };
- add(d, "button", "🚫 इन्हें Block करें", "grey").onclick = async () => {
-  if (!confirm("@" + o.username + " को block करें? ये आपको संदेश नहीं भेज पाएँगे।")) return;
-  const {error} = await db.from("blocks").insert({blocked: o.user_id});
-  if (error && error.code !== "23505") return alert(error.message);
-  d.close();
- };
- d.showModal();
- load();
- chatTimer = setInterval(load, 5000);
-}
-$("inboxLink").onclick = async e => {
- e.preventDefault();
- $("menu").open = false;
- if (needId()) return;
- const {data, error} = await db.from("messages").select("*").order("id", {ascending: false}).limit(200);
- if (error) return alert(error.message);
- const d = $("detail");
- d.innerHTML = "";
- add(d, "button", "✖ बंद करें", "grey").onclick = () => d.close();
- add(d, "h3", "💬 संदेश").style.marginTop = "10px";
- const seen = new Map();
- data.forEach(m => { const other = m.sender === user.id ? m.receiver : m.sender; if (!seen.has(other)) seen.set(other, m.body); });
- if (!seen.size) add(d, "p", "अभी कोई संदेश नहीं है।", "small");
- d.showModal();
- for (const [id, body] of seen) {
-  const row = add(d, "button", "…", "grey");
-  const res = await db.rpc("find_profile", {q: id});
-  const o = res.data && res.data[0];
-  if (!o) { row.remove(); continue; }
-  row.textContent = "@" + o.username + ": " + body.slice(0, 30);
-  row.onclick = () => openChat(o);
- }
-};
-</script>
-<script>
 gate = function () {
  if (!profileReady) return;
  const done = !!(user && myProfile && myProfile.username);
