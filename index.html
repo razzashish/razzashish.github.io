@@ -114,6 +114,17 @@ header{position:relative}#menu{position:absolute;top:14px;left:10px;text-align:l
 #chat{width:94%;max-width:500px;max-height:92vh}.msgs{height:50vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}.msgs p{padding:8px 12px;border-radius:14px;background:#e8eefc;max-width:80%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.msgs p.me{align-self:flex-end;background:#ffe7a8}
 #signup{position:fixed;inset:0;z-index:2000;background:var(--c);overflow:auto;padding:16px 14px}
 header #hSearch,header #hBell{position:absolute;top:14px;width:auto;margin:0;padding:6px;background:none;font-size:23px}header #hSearch{left:56px}header #hBell{right:10px}#bellCount{position:absolute;top:0;right:0;background:#e11d48;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px}
+body.home .explore{display:none!important}
+#propertyList .listing{border-radius:14px;padding:0 0 10px;overflow:hidden}
+#propertyList .listing>*{margin-left:10px;margin-right:10px;width:calc(100% - 20px)}
+#propertyList .listing>.price{width:fit-content}
+#propertyList .listing>img{margin:0;width:100%;height:auto;aspect-ratio:1;border-radius:0}
+#propertyList .post{display:flex;align-items:center;gap:9px;padding:9px 0}
+.post img,.post .dot{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#dde4f5;text-align:center;line-height:36px}
+.post b{flex:1;font-size:14px;cursor:pointer}.post button{width:auto;margin:0;padding:6px 14px;font-size:13px}
+nav button[data-go="saved"],nav button[data-go="msg"],nav button[data-go="book"]{display:none}
+header #hMsg{position:absolute;top:14px;right:52px;width:auto;margin:0;padding:6px;background:none;font-size:23px}
+#propertyList .heart2{background:#e8eefc;color:#0b2f7a}#cert{display:none}@media print{body>*{display:none!important}body{padding:0}body>#cert{display:block!important;text-align:center;border:10px double #0b2f7a;padding:40px;margin:20px;color:#0b2f7a}#cert img{width:90px}}
 </style>
 </head>
 <body>
@@ -472,6 +483,7 @@ function searchProperties() {
 
  list.forEach(p => {
   const card = add($("propertyList"), "div", "", "listing");
+  if (window.postHead) postHead(card, p);
   if (p.photo_url) add(card, "img").src = p.photo_url;
   add(card, "h4", p.property_type);
   if (myPos && p.latitude != null && p.longitude != null) add(card, "p", "📏 आपसे लगभग " + distanceKm(p).toFixed(1) + " km", "price");
@@ -526,6 +538,8 @@ function searchProperties() {
   add(card, "button", "🔍 पूरी जानकारी").onclick = () => showDetails(p);
   if (p.photo_url) card.querySelector("img").onclick = () => showDetails(p);
   const row = add(card, "div", "", "actions");
+  add(row, "button", "↗️ शेयर", "btn").onclick = () => sharePost(p);
+  if (window.social) social(card, p);
   const heart = add(row, "button", getSaved().includes(String(p.id)) ? "❤️" : "🤍", "btn heart");
   heart.onclick = () => toggleSaved(String(p.id));
   if (p.latitude != null && p.longitude != null) {
@@ -1159,6 +1173,16 @@ async function loadNotes() {
    : {t: x.created_at, text: "🏠 " + x.name + " (" + x.phone + ") ने आपका कमरा बुक करने का अनुरोध भेजा", book: true}));
   (f.data || []).forEach(x => list.push({t: x.created_at, text: "➕ किसी ने आपको Follow किया", who: x.follower}));
  }
+ if (me) {
+  const mineIds = properties.filter(p => p.user_id === me).map(p => p.id);
+  if (mineIds.length) for (const [table, text] of [["likes", "❤️ किसी ने आपकी प्रॉपर्टी Like की"], ["comments", "💬 आपकी प्रॉपर्टी पर Comment आया"]]) {
+   const r = await db.from(table).select("property_id,user_id,created_at").in("property_id", mineIds).order("created_at", {ascending: false}).limit(20);
+   (r.data || []).filter(x => x.user_id !== me).forEach(x => list.push({t: x.created_at, text, pid: x.property_id}));
+  }
+  const c = await db.from("follows").select("*", {count: "exact", head: true}).eq("following", me);
+  if (c.count >= 1000) list.push({t: new Date().toISOString().slice(0, 10), text: "🏆 1,000 Followers पूरे! Reward claim करें", reward: true});
+  if (!user || user.id !== me) return;
+ }
  notes = list.sort((a, b) => new Date(b.t) - new Date(a.t));
  const n = me ? notes.filter(x => !seen() || new Date(x.t) > new Date(seen())).length : 0;
  $("bellCount").textContent = n;
@@ -1170,6 +1194,8 @@ $("hBell").onclick = async () => {
  const d = sheet("🔔 सूचनाएँ");
  if (!notes.length) add(d, "p", "अभी कोई सूचना नहीं है।", "small");
  notes.forEach(x => add(d, "button", x.text + " · " + new Date(x.t).toLocaleDateString("hi-IN"), "grey").onclick = async () => {
+  if (x.reward) return openReward();
+  if (x.pid) { d.close(); const p = properties.find(y => y.id === x.pid); return p && showDetails(p); }
   if (x.book) { d.close(); return document.querySelector('nav button[data-go="' + (x.text.startsWith("📝") ? "book" : "login") + '"]').click(); }
   const r = await db.rpc("find_profile", {q: x.from || x.who});
   if (!r.data || !r.data[0]) return;
@@ -1180,6 +1206,186 @@ $("hBell").onclick = async () => {
 };
 db.auth.onAuthStateChange(() => setTimeout(loadNotes, 0));
 setInterval(() => { if (user && !document.hidden) loadNotes(); }, 30000);
+</script>
+<script>
+const people = {};
+let followSet = new Set();
+function postHead(card, p) {
+ const head = add(card, "div", "", "post"), face = add(head, "span", "👤", "dot"), name = add(head, "b", p.owner_name);
+ if (!p.user_id) return;
+ people[p.user_id] = people[p.user_id] || db.rpc("find_profile", {q: p.user_id}).then(r => r.data && r.data[0], () => null);
+ people[p.user_id].then(o => {
+  if (!o) return;
+  const img = document.createElement("img"); img.src = o.photo_url; img.alt = o.name; face.replaceWith(img);
+  name.textContent = o.name + (o.username ? " · @" + o.username : "");
+  name.onclick = img.onclick = () => showOwner(p.user_id);
+ });
+ if (user && user.id === p.user_id) return;
+ const f = add(head, "button", followSet.has(p.user_id) ? "✔️ Following" : "Follow");
+ f.onclick = async () => {
+  if (!(user && myProfile && myProfile.username)) return openSignup();
+  const on = followSet.has(p.user_id);
+  f.disabled = true;
+  const {error} = on ? await db.from("follows").delete().eq("follower", user.id).eq("following", p.user_id) : await db.from("follows").insert({following: p.user_id});
+  f.disabled = false;
+  if (error && error.code !== "23505") return alert(error.message);
+  on ? followSet.delete(p.user_id) : followSet.add(p.user_id);
+  searchProperties();
+ };
+}
+async function sharePost(p) {
+ const url = location.origin + location.pathname + "?p=" + p.id;
+ const text = p.property_type + " - ₹" + p.rent + ", " + p.district;
+ try {
+  if (navigator.share) await navigator.share({title: "Basavo", text, url});
+  else { await navigator.clipboard.writeText(url); alert("लिंक कॉपी हो गया।"); }
+ } catch (e) { if (e.name !== "AbortError") prompt("यह लिंक कॉपी करें", url); }
+}
+db.auth.onAuthStateChange(() => setTimeout(async () => {
+ const r = user ? await db.from("follows").select("following").eq("follower", user.id) : {data: []};
+ followSet = new Set((r.data || []).map(x => x.following));
+ searchProperties();
+}, 0));
+let shared = new URLSearchParams(location.search).get("p");
+const feedBase = loadProperties;
+loadProperties = async () => {
+ await feedBase();
+ const p = shared && properties.find(x => String(x.id) === shared);
+ if (p) { shared = null; showDetails(p); }
+};
+["homeTop", "state", "categories"].forEach(id => ($(id).closest("section")).classList.add("explore"));
+const bar = document.querySelector("nav"), homeB = bar.querySelector('[data-go="prop"]'), profB = bar.querySelector('[data-go="login"]');
+homeB.lastChild.textContent = "होम";
+const tabBase = showTab;
+showTab = name => {
+ tabBase(name);
+ if (name !== "prop") document.body.classList.remove("home");
+ else if (document.body.classList.contains("home")) $("propertyList").closest("section").style.display = "";
+};
+const mk = (icon, label) => { const b = document.createElement("button"); add(b, "i", icon); b.append(label); bar.insertBefore(b, profB); return b; };
+const exB = mk("🔍", "खोजें"), addB = mk("➕", "जोड़ें"), actB = mk("🔔", "Activity");
+function view(home, btn) {
+ if (history.state) { history.replaceState(null, ""); window.onpopstate(); }
+ document.body.classList.toggle("home", home);
+ showTab("prop");
+ bar.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+}
+homeB.onclick = () => { myPos = null; showAll(); view(true, homeB); };
+exB.onclick = () => view(false, exB);
+addB.onclick = () => {
+ if (!(user && myProfile && myProfile.username)) return openSignup();
+ document.body.classList.remove("home");
+ showTab("login"); openForm();
+ bar.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === addB));
+};
+actB.onclick = () => $("hBell").click();
+const near = document.createElement("button");
+near.textContent = "📍 नजदीकी प्रॉपर्टी पहले दिखाएँ";
+near.onclick = () => { document.body.classList.remove("home"); nearMe(); };
+$("databaseStatus").before(near);
+const hm = document.createElement("button");
+hm.id = "hMsg"; hm.textContent = "💬"; hm.setAttribute("aria-label", "मैसेज");
+hm.onclick = () => bar.querySelector('[data-go="msg"]').click();
+document.querySelector("header").append(hm);
+document.body.classList.add("home");
+showTab("prop");
+bar.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === homeB));
+</script>
+<script>
+const signedIn = () => { if (user && myProfile && myProfile.username) return true; if ($("detail").open) $("detail").close(); openSignup(); return false; };
+function social(card, p) {
+ const row = add(card, "div", "", "actions");
+ const like = add(row, "button", "🤍 Like", "btn heart2"), com = add(row, "button", "💬 Comment", "btn heart2");
+ let liked = false;
+ async function refresh() {
+  const [l, c] = await Promise.all([db.from("likes").select("*", {count: "exact", head: true}).eq("property_id", p.id), db.from("comments").select("*", {count: "exact", head: true}).eq("property_id", p.id)]);
+  if (user) { const m = await db.from("likes").select("user_id").eq("property_id", p.id).eq("user_id", user.id); liked = !!(m.data && m.data.length); }
+  like.textContent = (liked ? "❤️ " : "🤍 ") + (l.count || 0);
+  com.textContent = "💬 " + (c.count || 0);
+ }
+ like.onclick = async () => {
+  if (!signedIn()) return;
+  like.disabled = true;
+  const {error} = liked ? await db.from("likes").delete().eq("property_id", p.id).eq("user_id", user.id) : await db.from("likes").insert({property_id: p.id});
+  if (error && error.code !== "23505") alert(error.message);
+  await refresh(); like.disabled = false;
+ };
+ com.onclick = () => openComments(p, refresh);
+ refresh();
+}
+async function openComments(p, done) {
+ const d = sheet("💬 Comments"), list = add(d, "div"), input = add(d, "input");
+ input.placeholder = "सवाल या जवाब लिखें"; input.maxLength = 500;
+ async function load() {
+  const {data, error} = await db.from("comments").select("*").eq("property_id", p.id).order("id");
+  list.innerHTML = "";
+  if (error) return add(list, "p", error.message, "small");
+  for (const c of data) {
+   const line = add(list, "p", "", "small");
+   const r = await db.rpc("find_profile", {q: c.user_id}), o = r.data && r.data[0];
+   line.textContent = (o ? "@" + o.username : "user") + (c.user_id === p.user_id ? " (मालिक)" : "") + ": " + c.body;
+   if (user && (user.id === c.user_id || user.id === p.user_id)) add(line, "span", "  🗑️").onclick = async () => { if (confirm("Comment हटाएँ?")) { await db.from("comments").delete().eq("id", c.id); load(); done(); } };
+  }
+ }
+ add(d, "button", "भेजें").onclick = async () => {
+  if (!signedIn()) return;
+  const body = input.value.trim(); if (!body) return;
+  const {error} = await db.from("comments").insert({property_id: p.id, body});
+  if (error) return alert(error.message);
+  input.value = ""; load(); done();
+ };
+ load();
+}
+const STEPS = ["Pending", "Verification", "Approved", "Packed", "Shipped", "Delivered"];
+async function openReward() {
+ if (!signedIn()) return;
+ const d = sheet("🎁 1,000 Followers Reward");
+ const [c, r] = await Promise.all([db.from("follows").select("*", {count: "exact", head: true}).eq("following", user.id), db.from("rewards").select("*").eq("user_id", user.id).maybeSingle()]);
+ if (r.error) return add(d, "p", r.error.message);
+ const n = c.count || 0, w = r.data;
+ add(d, "p", "आपके followers: " + n + " / 1000");
+ add(d, "p", "इनाम: Certificate, Basavo Notebook और Keychain। असली followers की जाँच के बाद ही मिलेगा। खरीदे या फर्जी followers मान्य नहीं।", "small");
+ if (w) {
+  STEPS.forEach((x, i) => add(d, "p", (i <= STEPS.indexOf(w.status) ? "✅ " : "⬜ ") + x, "small"));
+  if (STEPS.indexOf(w.status) >= 2) add(d, "button", "📄 Certificate (PDF)").onclick = () => certificate(w);
+  return;
+ }
+ if (n < 1000) return add(d, "p", "1,000 पूरे होने पर यहाँ claim का form खुलेगा।", "price");
+ const inputs = [["full_name", "पूरा नाम"], ["phone", "मोबाइल"], ["address", "घर का पूरा पता"], ["district", "जिला"], ["state", "राज्य"], ["pincode", "पिन कोड"]].map(([k, label]) => { const i = add(d, "input"); i.placeholder = label; return [k, i]; });
+ add(d, "button", "Reward Claim करें").onclick = async () => {
+  const row = Object.fromEntries(inputs.map(([k, i]) => [k, i.value.trim()]));
+  if (Object.values(row).some(v => !v)) return alert("सभी जानकारी भरें।");
+  const {error} = await db.from("rewards").insert(row);
+  if (error) return alert("Claim नहीं हुआ: " + error.message);
+  openReward();
+ };
+}
+function certificate(w) {
+ let el = $("cert");
+ if (!el) { el = add(document.body, "div"); el.id = "cert"; }
+ el.innerHTML = "";
+ const img = add(el, "img"); img.src = "icon-192.png";
+ add(el, "h1", "BASAVO"); add(el, "h2", "Certificate of Appreciation");
+ add(el, "p", w.full_name).style.fontSize = "32px";
+ add(el, "p", "Basavo ID: @" + myProfile.username);
+ add(el, "p", "ने Basavo पर 1,000 Followers की उपलब्धि पूरी की है।");
+ add(el, "p", "तारीख: " + new Date(w.updated_at).toLocaleDateString("hi-IN"));
+ $("detail").close();
+ img.onload = () => print();
+}
+async function openAchievers() {
+ const d = sheet("🏆 BASAVO ACHIEVERS");
+ const {data, error} = await db.rpc("achievers");
+ if (error) return add(d, "p", error.message);
+ if (!data.length) add(d, "p", "पहले Achiever का इंतज़ार है।", "small");
+ data.forEach(o => add(d, "button", "🏆 @" + o.username + " · " + o.name + " · " + o.followers + " followers", "grey").onclick = () => showOwner(o.user_id));
+}
+[["🏆 Achievers", openAchievers], ["🎁 मेरा Reward", openReward]].forEach(([t, fn]) => {
+ const a = document.createElement("a"); a.href = "#"; a.textContent = t;
+ a.onclick = e => { e.preventDefault(); $("menu").open = false; fn(); };
+ const menu = document.querySelector("#menu div"); menu.insertBefore(a, menu.querySelector("hr"));
+});
+searchProperties();
 </script>
 </body>
 </html>
