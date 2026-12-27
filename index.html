@@ -113,10 +113,11 @@ header{position:relative}#menu{position:absolute;top:14px;left:10px;text-align:l
 #join{position:fixed;inset:0;z-index:2000;background:var(--c);overflow:auto;padding:24px 14px}.jbox{max-width:420px;margin:auto;background:#fff;border-radius:20px;padding:18px;text-align:center}nav i img{width:28px;height:28px;border-radius:50%;object-fit:cover;margin:-2px}
 #chat{width:94%;max-width:500px;max-height:92vh}.msgs{height:50vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}.msgs p{padding:8px 12px;border-radius:14px;background:#e8eefc;max-width:80%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.msgs p.me{align-self:flex-end;background:#ffe7a8}
 #signup{position:fixed;inset:0;z-index:2000;background:var(--c);overflow:auto;padding:16px 14px}
+header #hSearch,header #hBell{position:absolute;top:14px;width:auto;margin:0;padding:6px;background:none;font-size:23px}header #hSearch{left:56px}header #hBell{right:10px}#bellCount{position:absolute;top:0;right:0;background:#e11d48;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px}
 </style>
 </head>
 <body>
-<header><details id="menu"><summary aria-label="मेन्यू">☰</summary><div>
+<header><button id="hSearch" aria-label="ID खोजें">🔎</button><button id="hBell" aria-label="सूचनाएँ">🔔<span id="bellCount" class="hidden"></span></button><details id="menu"><summary aria-label="मेन्यू">☰</summary><div>
  <a href="#" data-find="1">🔎 Basavo ID खोजें</a><a href="#" id="inboxLink">💬 संदेश</a>
  <a href="#" data-m="prop">🏠 प्रॉपर्टी</a><a href="#" data-m="saved">❤️ पसंद</a><a href="#" data-m="book">📒 मेरी बुकिंग</a><a href="#" data-m="login">👤 लॉगिन</a>
  <hr><a href="about.html">ℹ️ About Basavo</a><a href="privacy.html">🔒 Privacy Policy</a><a href="terms.html">📄 Terms &amp; Conditions</a>
@@ -287,6 +288,7 @@ header{position:relative}#menu{position:absolute;top:14px;left:10px;text-align:l
 <nav>
  <button data-go="prop"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></i>प्रॉपर्टी</button>
  <button data-go="saved"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z"/></svg></i>पसंद</button>
+ <button data-go="msg"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h16v12H9l-5 4z"/></svg></i>मैसेज</button>
  <button data-go="book"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></i>मेरी बुकिंग</button>
  <button data-go="login"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg></i>लॉगिन</button>
 </nav>
@@ -1254,6 +1256,14 @@ function person(d, o, extra, tap) {
 async function openInbox() {
  if (!need()) return;
  const d = sheet("💬 मेरे मैसेज");
+ const who = add(d, "input"); who.placeholder = "नया मैसेज: user ID लिखें"; who.autocapitalize = "none";
+ add(d, "button", "✉️ मैसेज शुरू करें").onclick = async () => {
+  const q = who.value.trim().replace(/^@/, "");
+  if (!q) return;
+  const r = await db.rpc("find_profile", {q});
+  if (!r.data || !r.data[0] || r.data[0].user_id === user.id) return alert("यह user ID नहीं मिली।");
+  openChat(r.data[0]);
+ };
  const {data, error} = await db.from("messages").select("sender,receiver").order("id", {ascending: false}).limit(200);
  if (error) return add(d, "p", error.message);
  const ids = [...new Set(data.map(m => m.sender === user.id ? m.receiver : m.sender))];
@@ -1287,6 +1297,52 @@ function openNearby() {
  a.onclick = e => { e.preventDefault(); $("menu").open = false; fn(); };
  document.querySelector("#menu div").prepend(a);
 });
+</script>
+<script>
+document.querySelector('nav button[data-go="msg"]').onclick = () => {
+ if (user && myProfile && myProfile.username) openInbox(); else openSignup();
+};
+$("hSearch").onclick = () => document.querySelector("#menu a[data-find]").click();
+let notes = [];
+const seenKey = () => "seen-" + user.id;
+function seen() { try { return localStorage.getItem(seenKey()) || ""; } catch (e) { return ""; } }
+async function loadNotes() {
+ const me = user && user.id;
+ let list = [];
+ if (me) {
+  const [m, b, f] = await Promise.all([
+   db.from("messages").select("sender,body,created_at").eq("receiver", me).order("id", {ascending: false}).limit(20),
+   db.from("bookings").select("property_id,user_id,name,phone,created_at").order("created_at", {ascending: false}).limit(20),
+   db.from("follows").select("follower,created_at").eq("following", me).order("created_at", {ascending: false}).limit(20)
+  ]);
+  if (!user || user.id !== me) return;
+  (m.data || []).forEach(x => list.push({t: x.created_at, text: "💬 नया मैसेज: " + x.body.slice(0, 40), from: x.sender}));
+  (b.data || []).forEach(x => list.push(x.user_id === me
+   ? {t: x.created_at, text: "📝 आपने बुकिंग अनुरोध भेजा", book: true}
+   : {t: x.created_at, text: "🏠 " + x.name + " (" + x.phone + ") ने आपका कमरा बुक करने का अनुरोध भेजा", book: true}));
+  (f.data || []).forEach(x => list.push({t: x.created_at, text: "➕ किसी ने आपको Follow किया", who: x.follower}));
+ }
+ notes = list.sort((a, b) => new Date(b.t) - new Date(a.t));
+ const n = me ? notes.filter(x => !seen() || new Date(x.t) > new Date(seen())).length : 0;
+ $("bellCount").textContent = n;
+ $("bellCount").classList.toggle("hidden", !n);
+}
+$("hBell").onclick = async () => {
+ if (!(user && myProfile && myProfile.username)) return openSignup();
+ await loadNotes();
+ const d = sheet("🔔 सूचनाएँ");
+ if (!notes.length) add(d, "p", "अभी कोई सूचना नहीं है।", "small");
+ notes.forEach(x => add(d, "button", x.text + " · " + new Date(x.t).toLocaleDateString("hi-IN"), "grey").onclick = async () => {
+  if (x.book) { d.close(); return document.querySelector('nav button[data-go="' + (x.text.startsWith("📝") ? "book" : "login") + '"]').click(); }
+  const r = await db.rpc("find_profile", {q: x.from || x.who});
+  if (!r.data || !r.data[0]) return;
+  if (x.from) openChat(r.data[0]); else showOwner(x.who);
+ });
+ if (notes[0]) try { localStorage.setItem(seenKey(), notes[0].t); } catch (e) {}
+ $("bellCount").classList.add("hidden");
+};
+db.auth.onAuthStateChange(() => setTimeout(loadNotes, 0));
+setInterval(() => { if (user && !document.hidden) loadNotes(); }, 30000);
 </script>
 </body>
 </html>
