@@ -107,10 +107,14 @@ nav button,nav i{color:#c5d2f3}
 .offers div{grid-template-columns:1fr}.offers button{height:auto;padding:0;background:none;overflow:hidden}.offers img{display:block;width:100%;height:auto;border-radius:14px}
 @media(min-width:700px){main{max-width:1000px}.offers div{grid-template-columns:1fr 1fr}.offers img{aspect-ratio:16/10;object-fit:cover;object-position:left top}.search{display:flex;gap:8px;align-items:center;max-width:760px;margin:auto}.search select,.search input{margin:0}.search button{margin:0;width:auto;padding:13px 30px}.hero .post,nav{max-width:520px;margin-left:auto;margin-right:auto}}
 #detail{max-width:700px;max-height:92vh;overflow:auto}#detail img{width:100%;border-radius:10px}#detail iframe{width:100%;height:230px;border:0;border-radius:10px}#detail p{margin:8px 0;line-height:1.5}
+header{position:relative}#menu{position:absolute;top:14px;right:10px;text-align:left;z-index:1100}#menu summary{list-style:none;cursor:pointer;font-size:28px;padding:0 12px;line-height:1.4}#menu summary::-webkit-details-marker{display:none}#menu div{position:absolute;right:0;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0004;padding:6px 0;width:230px}#menu a{display:block;color:#0b2f7a;text-decoration:none;padding:11px 16px;font-size:15px}#menu hr{border:0;border-top:1px solid #dde4f5;margin:4px 0}
 </style>
 </head>
 <body>
-<header><img src="icon-192.png" alt="" width="36" height="36" style="vertical-align:middle;border:2px solid #f6b83c;border-radius:9px"> Basavo<div>आपका अपना घर।</div></header>
+<header><details id="menu"><summary aria-label="मेन्यू">⋮</summary><div>
+ <a href="#" data-m="prop">🏠 प्रॉपर्टी</a><a href="#" data-m="saved">❤️ पसंद</a><a href="#" data-m="book">📒 मेरी बुकिंग</a><a href="#" data-m="login">👤 लॉगिन</a>
+ <hr><a href="about.html">ℹ️ About Basavo</a><a href="privacy.html">🔒 Privacy Policy</a><a href="terms.html">📄 Terms &amp; Conditions</a>
+</div></details><img src="icon-192.png" alt="" width="36" height="36" style="vertical-align:middle;border:2px solid #f6b83c;border-radius:9px"> Basavo<div>आपका अपना घर।</div></header>
 <main>
 <section id="homeTop">
  <div class="hero">
@@ -225,7 +229,7 @@ nav button,nav i{color:#c5d2f3}
  <button data-go="book"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></i>मेरी बुकिंग</button>
  <button data-go="login"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg></i>लॉगिन</button>
 </nav>
-<footer><a href="about.html">About Basavo</a><br>© 2026 Basavo · Founder: Razz Ashish</footer>
+<footer><a href="about.html">About Basavo</a> · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a><br>© 2026 Basavo · Founder: Razz Ashish</footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -688,6 +692,15 @@ function showDetails(p) {
  d.showModal();
  d.scrollTop = 0;
 }
+</script>
+<script>
+document.querySelectorAll("#menu a").forEach(a => a.onclick = e => {
+ $("menu").open = false;
+ if (!a.dataset.m) return;
+ e.preventDefault();
+ document.querySelector('nav button[data-go="' + a.dataset.m + '"]').click();
+});
+document.addEventListener("click", e => { if (!$("menu").contains(e.target)) $("menu").open = false; });
 </script>
 </body>
 </html>
