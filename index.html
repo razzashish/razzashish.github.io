@@ -107,12 +107,14 @@ nav button,nav i{color:#c5d2f3}
 .offers div{grid-template-columns:1fr}.offers button{height:auto;padding:0;background:none;overflow:hidden}.offers img{display:block;width:100%;height:auto;border-radius:14px}
 @media(min-width:700px){main{max-width:1000px}.offers div{grid-template-columns:1fr 1fr}.offers img{aspect-ratio:16/10;object-fit:cover;object-position:left top}.search{display:flex;gap:8px;align-items:center;max-width:760px;margin:auto}.search select,.search input{margin:0}.search button{margin:0;width:auto;padding:13px 30px}.hero .post,nav{max-width:520px;margin-left:auto;margin-right:auto}}
 #detail{max-width:700px;max-height:92vh;overflow:auto}#detail img{width:100%;border-radius:10px}#detail iframe{width:100%;height:230px;border:0;border-radius:10px}#detail p{margin:8px 0;line-height:1.5}
-header{position:relative}#menu{position:absolute;top:14px;right:10px;text-align:left;z-index:1100}#menu summary{list-style:none;cursor:pointer;font-size:28px;padding:0 12px;line-height:1.4}#menu summary::-webkit-details-marker{display:none}#menu div{position:absolute;right:0;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0004;padding:6px 0;width:230px}#menu a{display:block;color:#0b2f7a;text-decoration:none;padding:11px 16px;font-size:15px}#menu hr{border:0;border-top:1px solid #dde4f5;margin:4px 0}
+header{position:relative}#menu{position:absolute;top:14px;left:10px;text-align:left;z-index:1100}#menu summary{list-style:none;cursor:pointer;font-size:28px;padding:0 12px;line-height:1.4}#menu summary::-webkit-details-marker{display:none}#menu div{position:absolute;left:0;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0004;padding:6px 0;width:230px}#menu a{display:block;color:#0b2f7a;text-decoration:none;padding:11px 16px;font-size:15px}#menu hr{border:0;border-top:1px solid #dde4f5;margin:4px 0}
 #detail img.face{width:120px;height:120px;border-radius:50%;object-fit:cover;display:block;margin:10px auto}
+.ig{display:flex;align-items:center;gap:18px;margin:12px 0}.ig img{width:86px;height:86px;border-radius:50%;object-fit:cover;border:3px solid var(--y)}.ig b{display:block;font-size:20px;text-align:center}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:12px}.grid img{width:100%!important;aspect-ratio:1;height:auto!important;object-fit:cover;border-radius:0!important;background:#dde4f5}
 </style>
 </head>
 <body>
-<header><details id="menu"><summary aria-label="मेन्यू">⋮</summary><div>
+<header><details id="menu"><summary aria-label="मेन्यू">☰</summary><div>
+ <a href="#" data-find="1">🔎 Basavo ID खोजें</a>
  <a href="#" data-m="prop">🏠 प्रॉपर्टी</a><a href="#" data-m="saved">❤️ पसंद</a><a href="#" data-m="book">📒 मेरी बुकिंग</a><a href="#" data-m="login">👤 लॉगिन</a>
  <hr><a href="about.html">ℹ️ About Basavo</a><a href="privacy.html">🔒 Privacy Policy</a><a href="terms.html">📄 Terms &amp; Conditions</a>
 </div></details><img src="icon-192.png" alt="" width="36" height="36" style="vertical-align:middle;border:2px solid #f6b83c;border-radius:9px"> Basavo<div>आपका अपना घर।</div></header>
@@ -175,15 +177,17 @@ header{position:relative}#menu{position:absolute;top:14px;right:10px;text-align:
  <div id="loggedInBox" class="hidden">
   <p class="small" id="loggedInEmail"></p>
   <button onclick="openForm()">+ अपनी प्रॉपर्टी जोड़ें</button>
+  <div id="myCard"></div>
   <form id="profileForm" class="hidden">
    <h3 style="margin-top:16px">👤 मेरी Basavo ID</h3>
+   <input id="pUser" required minlength="3" maxlength="20" autocapitalize="none" placeholder="user ID, जैसे razz_ashish">
    <input id="pName" required placeholder="आपका नाम">
    <input id="pPhone" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="मोबाइल नंबर">
    <input id="pWa" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" required placeholder="WhatsApp नंबर">
    <input id="pEmail" type="email" required placeholder="ईमेल">
    <label class="small">आपकी अपनी असली फोटो</label>
    <input id="pPhoto" type="file" accept="image/*">
-   <label class="small"><input id="pOk" type="checkbox" required style="width:auto"> प्रॉपर्टी जोड़ने पर मेरी फोटो, नाम, नंबर और ईमेल सबको दिखाने की अनुमति देता/देती हूँ।</label>
+   <p class="small">प्रॉपर्टी जोड़ने पर आपकी फोटो, नाम, नंबर और ईमेल सबको दिखेंगे।</p>
    <button id="pSave">Basavo ID सेव करें</button>
   </form>
   <button class="grey" onclick="db.auth.signOut()">लॉगआउट करें</button>
@@ -804,6 +808,95 @@ async function showOwner(id) {
  });
  d.scrollTop = 0;
 }
+</script>
+<script>
+function profileView(box, o) {
+ const list = properties.filter(p => p.user_id === o.user_id);
+ add(box, "h3", "@" + (o.username || "user ID बाकी"));
+ const top = add(box, "div", "", "ig");
+ const img = add(top, "img"); img.src = o.photo_url; img.alt = o.name;
+ const n = add(top, "div"); add(n, "b", String(list.length)); add(n, "span", "प्रॉपर्टी");
+ add(box, "p", o.name).style.fontWeight = "bold";
+ if (o.phone) {
+  add(box, "p", "📱 " + o.phone + " · ✉️ " + o.email, "small");
+  const row = add(box, "div", "", "actions");
+  add(row, "a", "📞 कॉल", "btn").href = "tel:" + o.phone;
+  add(row, "a", "💬 WhatsApp", "btn").href = "https://wa.me/91" + o.whatsapp;
+  add(row, "a", "✉️ ईमेल", "btn").href = "mailto:" + o.email;
+ }
+ const grid = add(box, "div", "", "grid");
+ list.forEach(p => {
+  const i = add(grid, "img"); i.src = p.photo_url || "icon-192.png"; i.alt = p.property_type;
+  i.onclick = () => { if ($("detail").open) $("detail").close(); showDetails(p); };
+ });
+}
+showOwner = async function (q) {
+ const {data, error} = await db.rpc("find_profile", {q});
+ if (error) return alert("खोज नहीं हुई: " + error.message);
+ if (!data.length) return alert("यह Basavo ID नहीं मिली।");
+ const d = $("detail");
+ d.innerHTML = "";
+ add(d, "button", "✖ बंद करें", "grey").onclick = () => d.close();
+ profileView(d, data[0]);
+ if (!d.open) d.showModal();
+ d.scrollTop = 0;
+};
+function renderMyCard() {
+ const box = $("myCard");
+ box.innerHTML = "";
+ if (!user || !myProfile) return;
+ $("pUser").value = myProfile.username || "";
+ if (!myProfile.username) return add(box, "p", "अपनी user ID चुनें और सेव करें।", "price");
+ $("profileForm").classList.add("hidden");
+ profileView(box, myProfile);
+ add(box, "button", "✏️ प्रोफाइल बदलें", "grey").onclick = () => $("profileForm").classList.toggle("hidden");
+}
+const loadProfileBase = loadMyProfile;
+loadMyProfile = async () => { await loadProfileBase(); renderMyCard(); };
+const loadBase = loadProperties;
+loadProperties = async () => { await loadBase(); renderMyCard(); };
+$("profileForm").onsubmit = async e => {
+ e.preventDefault();
+ const username = val("pUser").toLowerCase().replace(/^@/, "");
+ if (!/^[a-z0-9_.]{3,20}$/.test(username)) return alert("user ID में 3 से 20 अंग्रेज़ी अक्षर, अंक, _ या . रखें। space नहीं।");
+ const file = $("pPhoto").files[0];
+ if (!file && !(myProfile && myProfile.photo_url)) return alert("अपनी फोटो चुनें।");
+ if (file && file.size > 5 * 1024 * 1024) return alert("फोटो 5 MB से छोटी रखें।");
+ $("pSave").disabled = true;
+ try {
+  let url = myProfile && myProfile.photo_url;
+  if (file) {
+   const path = user.id + "/profile-" + Date.now() + "." + file.name.split(".").pop().toLowerCase();
+   const up = await db.storage.from(BUCKET).upload(path, file);
+   if (up.error) throw up.error;
+   url = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+  const row = {user_id: user.id, username, name: val("pName"), phone: val("pPhone"), whatsapp: val("pWa"), email: val("pEmail"), photo_url: url};
+  const {error} = await db.from("profiles").upsert(row);
+  if (error) throw error;
+  myProfile = row;
+  $("pPhoto").value = "";
+  renderMyCard();
+  alert("Basavo ID सेव हो गई।");
+ } catch (err) {
+  alert(err.code === "23505" ? "यह user ID किसी और ने ले ली है, दूसरी चुनें।" : "सेव नहीं हुई: " + err.message);
+ } finally {
+  $("pSave").disabled = false;
+ }
+};
+document.querySelector("#menu a[data-find]").onclick = e => {
+ e.preventDefault();
+ $("menu").open = false;
+ const d = $("detail");
+ d.innerHTML = "";
+ add(d, "button", "✖ बंद करें", "grey").onclick = () => d.close();
+ add(d, "h3", "🔎 Basavo ID खोजें").style.marginTop = "12px";
+ const input = add(d, "input"); input.placeholder = "user ID लिखें"; input.autocapitalize = "none";
+ const go = () => { const q = input.value.trim().replace(/^@/, ""); if (q) showOwner(q); };
+ input.onkeydown = ev => { if (ev.key === "Enter") go(); };
+ add(d, "button", "खोजें").onclick = go;
+ d.showModal();
+};
 </script>
 </body>
 </html>
