@@ -125,6 +125,7 @@ body.home .explore{display:none!important}
 nav button[data-go="saved"],nav button[data-go="msg"],nav button[data-go="book"]{display:none}
 header #hMsg{position:absolute;top:14px;right:52px;width:auto;margin:0;padding:6px;background:none;font-size:23px}
 #propertyList .heart2{background:#e8eefc;color:#0b2f7a}#cert{display:none}@media print{body>*{display:none!important}body{padding:0}body>#cert{display:block!important;text-align:center;border:10px double #0b2f7a;padding:40px;margin:20px;color:#0b2f7a}#cert img{width:90px}}
+nav button{flex:1 1 0;width:auto;min-width:0;padding-left:0;padding-right:0;font-size:12px}nav i{width:100%;max-width:56px}
 </style>
 </head>
 <body>
@@ -1306,7 +1307,7 @@ function social(card, p) {
  like.onclick = async () => {
   if (!signedIn()) return;
   like.disabled = true;
-  const {error} = liked ? await db.from("likes").delete().eq("property_id", p.id).eq("user_id", user.id) : await db.from("likes").insert({property_id: p.id});
+  const {error} = liked ? await db.from("likes").delete().eq("property_id", p.id).eq("user_id", user.id) : await db.from("likes").insert({property_id: p.id, user_id: user.id});
   if (error && error.code !== "23505") alert(error.message);
   await refresh(); like.disabled = false;
  };
@@ -1323,14 +1324,14 @@ async function openComments(p, done) {
   for (const c of data) {
    const line = add(list, "p", "", "small");
    const r = await db.rpc("find_profile", {q: c.user_id}), o = r.data && r.data[0];
-   line.textContent = (o ? "@" + o.username : "user") + (c.user_id === p.user_id ? " (मालिक)" : "") + ": " + c.body;
-   if (user && (user.id === c.user_id || user.id === p.user_id)) add(line, "span", "  🗑️").onclick = async () => { if (confirm("Comment हटाएँ?")) { await db.from("comments").delete().eq("id", c.id); load(); done(); } };
+   line.textContent = (o ? "@" + o.username : "user") + (c.user_id === p.user_id ? " (मालिक)" : "") + ": " + c.content;
+   if (user && (user.id === c.user_id || user.id === p.user_id)) add(line, "span", "  🗑️").onclick = async () => { if (confirm("Comment हटाएँ?")) { const del = await db.from("comments").delete().eq("id", c.id).select(); if (del.error || !del.data.length) return alert("Comment नहीं हटा।"); load(); done(); } };
   }
  }
  add(d, "button", "भेजें").onclick = async () => {
   if (!signedIn()) return;
   const body = input.value.trim(); if (!body) return;
-  const {error} = await db.from("comments").insert({property_id: p.id, body});
+  const {error} = await db.from("comments").insert({property_id: p.id, user_id: user.id, content: body});
   if (error) return alert(error.message);
   input.value = ""; load(); done();
  };
